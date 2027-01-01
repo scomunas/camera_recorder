@@ -3,19 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Camera Dashboard</title>
-    <link rel="stylesheet" href="styles.css">
+    <title>Camera Recorder</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="styles.css?v=1.1.0">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
     <header class="app-header">
         <div class="logo">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-            <h1>Security Dashboard</h1>
+            <h1>Camera Recorder <span class="app-version">v1.1.0</span></h1>
         </div>
         <nav class="tabs">
             <button class="tab active" data-tab="realtime">Realtime</button>
             <button class="tab" data-tab="historical">Historical</button>
+            <button class="tab" data-tab="configuration">Configuration</button>
         </nav>
     </header>
 
@@ -30,28 +32,22 @@
         <!-- Historical Section -->
         <section id="historical" class="section">
             <div class="historical-container">
-                <div class="historical-header">
-                    <div class="camera-selector">
-                        <label for="historyCameraSelect">Select Camera:</label>
-                        <select id="historyCameraSelect">
-                            <option value="">-- Choose Camera --</option>
-                            <!-- Options injected by JS -->
-                        </select>
-                    </div>
-                </div>
-
-                <div class="historical-player-card">
+                <div class="historical-player-card" id="historicalPlayerCard">
                     <div class="video-wrapper">
                         <video id="historicalVideo" controls crossorigin playsinline>
                             Your browser does not support HTML5 video.
                         </video>
-                        <div id="videoOverlay" class="video-overlay">Select a camera to load history</div>
+                        <div id="videoOverlay" class="video-overlay">Select a recording from the timelines below</div>
                     </div>
-                    
+
                     <div class="history-controls" id="historyControls" style="display: none;">
-                        <div class="date-picker-row">
-                            <label for="historyDatePicker">Date:</label>
-                            <input type="date" id="historyDatePicker">
+                        <div class="selected-history-info">
+                            <span id="selectedHistoryLabel">—</span>
+                            <div class="history-nav-controls">
+                                <button type="button" class="history-nav-btn" id="prevClipBtn" title="Previous clip" disabled>&lsaquo; Prev</button>
+                                <span class="timeline-time-display" id="timelineTimeDisplay">--:--:--</span>
+                                <button type="button" class="history-nav-btn" id="nextClipBtn" title="Next clip" disabled>Next &rsaquo;</button>
+                            </div>
                         </div>
                         <div class="timeline-bar-container">
                             <div class="timeline-hours">
@@ -61,14 +57,105 @@
                                 <div class="timeline-track" id="timelineTrack"></div>
                                 <div class="timeline-cursor" id="timelineCursor"></div>
                             </div>
-                            <div class="timeline-time-display" id="timelineTimeDisplay">--:--:--</div>
                         </div>
                     </div>
+                </div>
+
+                <div class="history-days-list" id="historyDaysList">
+                    <div class="history-loading">Loading available recordings...</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Configuration Section -->
+        <section id="configuration" class="section">
+            <div class="config-container">
+                <div class="config-section-card">
+                    <div class="config-section-header">
+                        <h2>Camera Reboot</h2>
+                        <p class="config-section-desc">Remotely restart D-Link cameras via ONVIF when a stream freezes or stops responding.</p>
+                    </div>
+                    <div class="reboot-grid" id="rebootGrid">
+                        <!-- Reboot cards injected by app.js -->
+                    </div>
+                </div>
+
+                <div class="config-section-card">
+                    <div class="config-section-header">
+                        <h2>Notifications (Telegram)</h2>
+                        <p class="config-section-desc">Receive push alerts when a camera crashes, goes offline, freezes, or recovers.</p>
+                    </div>
+                    <form class="notif-form" id="notifForm">
+                        <label class="notif-toggle">
+                            <input type="checkbox" id="notifEnabled">
+                            <span>Enable Telegram alerts</span>
+                        </label>
+
+                        <div class="notif-fields">
+                            <div class="notif-field">
+                                <label for="notifBotToken">Bot Token</label>
+                                <input type="password" id="notifBotToken" placeholder="123456789:ABC..." autocomplete="off">
+                                <span class="notif-hint" id="notifTokenHint">Create a bot with @BotFather on Telegram</span>
+                            </div>
+                            <div class="notif-field">
+                                <label for="notifChatId">Chat ID</label>
+                                <input type="text" id="notifChatId" placeholder="e.g. 123456789 or -100..." autocomplete="off">
+                                <span class="notif-hint">Send a message to your bot, or use @userinfobot</span>
+                            </div>
+                            <div class="notif-field">
+                                <label for="notifCooldown">Alert Cooldown (minutes)</label>
+                                <input type="number" id="notifCooldown" min="1" max="1440" value="15">
+                                <span class="notif-hint">Minimum time between repeat alerts for the same camera</span>
+                            </div>
+                            <div class="notif-field">
+                                <label for="notifStale">Freeze Timeout (seconds)</label>
+                                <input type="number" id="notifStale" min="20" max="600" value="60">
+                                <span class="notif-hint">Restart &amp; alert if a recording stops growing</span>
+                            </div>
+                        </div>
+
+                        <label class="notif-toggle">
+                            <input type="checkbox" id="notifRecovery" checked>
+                            <span>Send recovery notice when camera comes back online</span>
+                        </label>
+
+                        <hr class="notif-divider">
+
+                        <label class="notif-toggle">
+                            <input type="checkbox" id="autoRebootEnabled">
+                            <span>Enable automatic ONVIF reboot for D-Link cameras</span>
+                        </label>
+
+                        <div class="notif-fields">
+                            <div class="notif-field">
+                                <label for="autoRebootAfter">Auto-Reboot After Down (minutes)</label>
+                                <input type="number" id="autoRebootAfter" min="1" max="60" value="3">
+                                <span class="notif-hint">Wait this long offline/frozen before rebooting the camera</span>
+                            </div>
+                            <div class="notif-field">
+                                <label for="autoRebootCooldown">Auto-Reboot Cooldown (minutes)</label>
+                                <input type="number" id="autoRebootCooldown" min="5" max="1440" value="30">
+                                <span class="notif-hint">Minimum wait between automatic reboots for the same camera</span>
+                            </div>
+                        </div>
+
+                        <label class="notif-toggle">
+                            <input type="checkbox" id="autoRebootNotify" checked>
+                            <span>Send Telegram notice when an automatic reboot is triggered</span>
+                        </label>
+
+                        <div class="notif-actions">
+                            <button type="submit" class="notif-btn primary" id="notifSaveBtn">Save Settings</button>
+                            <button type="button" class="notif-btn secondary" id="notifTestBtn">Send Test Message</button>
+                            <span class="notif-status" id="notifStatus"></span>
+                        </div>
+                    </form>
                 </div>
             </div>
         </section>
     </main>
 
-    <script src="app.js"></script>
+    <script type="module" src="video-stream.js?v=1.1.0"></script>
+    <script src="app.js?v=1.1.0"></script>
 </body>
 </html>

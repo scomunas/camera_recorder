@@ -8,6 +8,7 @@
 *.mp4
 *.mkv
 config.json
+notifications.json
 
 # ==========================================
 # Python
